@@ -6,21 +6,33 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    container:
-      image: barichello/godot-ci:4.4.1
     steps:
       - uses: actions/checkout@v4
-      - name: Configure export templates
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android SDK
         run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+      - name: Install Godot
+        run: |
+          curl -fL https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip -o godot.zip
+          unzip -q godot.zip -d /tmp/godot
+          sudo install /tmp/godot/Godot_v4.4.1-stable_linux.x86_64 /usr/local/bin/godot
+          curl -fL https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz -o /tmp/templates.zip
+          unzip -q /tmp/templates.zip -d /tmp/godot-templates
           mkdir -p ~/.local/share/godot/export_templates
-          cp -r /root/.local/share/godot/export_templates/4.4.1.stable ~/.local/share/godot/export_templates/ 2>/dev/null || test -d ~/.local/share/godot/export_templates/4.4.1.stable
+          mv /tmp/godot-templates/templates ~/.local/share/godot/export_templates/4.4.1.stable
+          rm godot.zip
+      - name: Configure and export
+        run: |
           mkdir -p ~/.config/godot build
-          JAVA_DIR="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")"
-          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/opt/android-sdk}}"
           keytool -genkeypair -keystore "$HOME/debug.keystore" -storepass android -keypass android -alias androiddebugkey -dname "CN=Android Debug" -keyalg RSA -keysize 2048 -validity 10000
-          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "%s"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$SDK_DIR" "$JAVA_DIR" "$HOME/debug.keystore" > ~/.config/godot/editor_settings-4.4.tres
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "%s"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$ANDROID_HOME" "$JAVA_HOME" "$HOME/debug.keystore" > ~/.config/godot/editor_settings-4.4.tres
           godot --headless --editor --import --path . --quit
           godot --headless --path . --export-debug Android build/CatBoy-Life.apk
+          test -s build/CatBoy-Life.apk
       - uses: actions/upload-artifact@v4
         with:
           name: CatBoy-Life-Android
