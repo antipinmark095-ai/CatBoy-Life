@@ -1,0 +1,26 @@
+name: Android APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.4.1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure export templates
+        run: |
+          mkdir -p ~/.local/share/godot/export_templates
+          cp -r /root/.local/share/godot/export_templates/4.4.1.stable ~/.local/share/godot/export_templates/ 2>/dev/null || test -d ~/.local/share/godot/export_templates/4.4.1.stable
+          mkdir -p ~/.config/godot build
+          printf 'android_sdk_path = "%s"\njava_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.4.tres
+          sed -i '1i [gd_resource type="EditorSettings" format=3]\n\n[resource]' ~/.config/godot/editor_settings-4.4.tres
+          godot --headless --editor --import --path . 
+          godot --headless --path . --export-debug Android build/CatBoy-Life.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CatBoy-Life-Android
+          path: build/CatBoy-Life.apk
+          if-no-files-found: error
