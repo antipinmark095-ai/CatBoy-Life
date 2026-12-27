@@ -15,9 +15,11 @@ jobs:
           mkdir -p ~/.local/share/godot/export_templates
           cp -r /root/.local/share/godot/export_templates/4.4.1.stable ~/.local/share/godot/export_templates/ 2>/dev/null || test -d ~/.local/share/godot/export_templates/4.4.1.stable
           mkdir -p ~/.config/godot build
-          printf 'android_sdk_path = "%s"\njava_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.4.tres
-          sed -i '1i [gd_resource type="EditorSettings" format=3]\n\n[resource]' ~/.config/godot/editor_settings-4.4.tres
-          godot --headless --editor --import --path . 
+          JAVA_DIR="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")"
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/opt/android-sdk}}"
+          keytool -genkeypair -keystore "$HOME/debug.keystore" -storepass android -keypass android -alias androiddebugkey -dname "CN=Android Debug" -keyalg RSA -keysize 2048 -validity 10000
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "%s"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$SDK_DIR" "$JAVA_DIR" "$HOME/debug.keystore" > ~/.config/godot/editor_settings-4.4.tres
+          godot --headless --editor --import --path . --quit
           godot --headless --path . --export-debug Android build/CatBoy-Life.apk
       - uses: actions/upload-artifact@v4
         with:
